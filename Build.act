@@ -3,7 +3,7 @@ fingerprint = 0x2b44e58c186c0985
 dependencies = {
     "http2": (
         repo_url="https://github.com/actonlang/acton-http2",
-        url="https://github.com/actonlang/acton-http2/archive/42d6b213d7b48bc04e3460f114e2316ecc6f525d.zip",
-        hash="N-V-__8AANPTAAAC9FuZTR1MLxD6OYlpVTEVkk0RcxKJukci"
+        url="https://github.com/actonlang/acton-http2/archive/5b98a8b3f2ac54c7e778f1551f87e2557c3a6223.zip",
+        hash="N-V-__8AAB_eAACFHbWnNQ7uOWB-Pc7tDV4ylCPRG58tuSy-"
     )
 }
