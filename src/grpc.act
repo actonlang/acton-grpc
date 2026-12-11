@@ -84,13 +84,13 @@ actor Channel(cap: net.TCPConnectCap, target: str, options: list[ChannelArgument
     var stream_buffers: dict[u32, bytes] = {}
     var send_queues: dict[u32, MessageQueue] = {}
 
-    def _on_connect(client: http2.client.Http2Client) -> None:
+    def _connected(client: http2.client.Http2Client) -> None:
         on_connect(self)
 
-    def _on_error(client: http2.client.Http2Client, error: str) -> None:
+    def _failed(client: http2.client.Http2Client, error: str) -> None:
         on_error(self, error)
 
-    h2client = http2.client.Http2Client(cap, host, port, _on_connect, _on_error, scheme == 'https', tls_verify, log_handler=logh)
+    h2client = http2.client.Http2Client(cap, host, port, _connected, _failed, scheme == 'https', tls_verify, log_handler=logh)
 
     def _queue_notify(stream_id: u32):
         more_msgs = True
@@ -106,10 +106,10 @@ actor Channel(cap: net.TCPConnectCap, target: str, options: list[ChannelArgument
 
     def unary_unary(path: str, message: bytes, on_response: action(Channel, bytes) -> None, additional_headers: dict[str, str] = {}):
         
-        def _on_headers_recv(c: http2.client.Http2Client, stream_id: u32, headers: dict[str, str], end_stream: bool):
+        def _headers_received(c: http2.client.Http2Client, stream_id: u32, headers: dict[str, str], end_stream: bool):
             logger.debug('Received response headers', {'stream_id': stream_id, 'headers': headers})
 
-        def _on_data_recv(c: http2.client.Http2Client, stream_id: u32, data: bytes, end_stream: bool):
+        def _data_received(c: http2.client.Http2Client, stream_id: u32, data: bytes, end_stream: bool):
             logger.debug('Received message data', {'data': data, 'stream_id': stream_id})
             stream_buffers[stream_id] += data
             buffer = stream_buffers[stream_id] 
@@ -132,7 +132,7 @@ actor Channel(cap: net.TCPConnectCap, target: str, options: list[ChannelArgument
         logger.debug('Headers after update', headers)
 
 
-        stream_id = h2client.start_raw_stream(_on_headers_recv, _on_data_recv)
+        stream_id = h2client.start_raw_stream(_headers_received, _data_received)
         stream_buffers[stream_id] = b''
 
         logger.debug('Stream opened for unary_unary call', {'stream_id': stream_id})
@@ -145,10 +145,10 @@ actor Channel(cap: net.TCPConnectCap, target: str, options: list[ChannelArgument
         logger.debug('Sent data', {'data': data})
 
     def stream_stream(path: str, messages: list[bytes], on_response: action(Channel, bytes) -> None, additional_headers: dict[str, str] = {}) -> MessageQueue:
-        def _on_headers_recv(c: http2.client.Http2Client, stream_id: u32, headers: dict[str, str], end_stream: bool):
+        def _headers_received(c: http2.client.Http2Client, stream_id: u32, headers: dict[str, str], end_stream: bool):
             logger.debug('Received response headers', {'stream_id': stream_id, 'headers': headers})
 
-        def _on_data_recv(c: http2.client.Http2Client, stream_id: u32, data: bytes, end_stream: bool):
+        def _data_received(c: http2.client.Http2Client, stream_id: u32, data: bytes, end_stream: bool):
             logger.debug('Received message data', {'data': data, 'stream_id': stream_id})
             stream_buffers[stream_id] += data
             compressed = (stream_buffers[stream_id][0] != 0)
@@ -181,7 +181,7 @@ actor Channel(cap: net.TCPConnectCap, target: str, options: list[ChannelArgument
 
         headers.update(additional_headers.items())
 
-        stream_id = h2client.start_raw_stream(_on_headers_recv, _on_data_recv)
+        stream_id = h2client.start_raw_stream(_headers_received, _data_received)
         stream_buffers[stream_id] = b''
         logger.debug('Stream opened for stream_stream call', {'stream_id': stream_id})
 
